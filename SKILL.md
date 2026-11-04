@@ -35,7 +35,7 @@ Never mirror project state into agent memory files — memory goes stale; `phase
 
 ## Entry points
 
-**Before any entry point:** read `docs/phase-status.md`, then tell the user which phase/sub-phase you'll act on and wait for confirmation. A request that already names the phase/sub-phase counts as confirmation.
+**Before any entry point:** read `docs/phase-status.md`, then tell the user which phase/sub-phase you'll act on and wait for confirmation. A request that already names the phase/sub-phase counts as confirmation. If `roadmap.md` names a program, also follow Programs (cross-repo) below.
 
 | User says | Do |
 |---|---|
@@ -55,6 +55,20 @@ Rank every tracked item P1–P4 on the review scale, whatever its source (review
 - [ ] Q3 (P1) Lines() ignores unterminated last line — src: reviews/phase-codex.md#1
 - [x] Q3 (P1) Lines() ignores unterminated last line — a1b2c3d: counted only "\n"; now +1 for trailing content
 ```
+
+## Programs (cross-repo)
+
+Only when the `Program:` line in `roadmap.md` names a program file. Otherwise skip this section.
+
+A program file lives in a coordination repo shared by several repos. It holds exported contracts and dependency edges (IDs like `E1`). It is the record; follow its own protocol where it says more.
+
+| When | Do |
+|---|---|
+| Phase start, sub-phase start | Before design or the brief: read the program file. List open `cross-repo` issues here and in every provider you wait on (`gh issue list -R <repo> --label cross-repo`). Fill the Program block of `phase-status.md`. If an edge this work needs is not delivered, tell the user and ask how to proceed before any design. |
+| You need something from another repo | A `cross-repo` issue in the provider repo, title `[from <repo>] …`, naming the edge ID. |
+| Phase close, after the gates | 1. Update the edge status and contract table in the program file: its own commit in the coordination repo, approved like any commit. 2. Exported contract changed → propose a release tag. 3. Notify each consumer with a `cross-repo` issue in its repo naming the edge and version. |
+
+A `SendMessage` ping to a live session (find it with `ListAgents`) is optional, after the issue exists. It is never the only notice: sessions end and messages are lost.
 
 ## Sub-phase kinds
 
