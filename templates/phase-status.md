@@ -3,6 +3,8 @@
 ## Phase
 Phase: <N> — <name>
 Base: <HEAD before any phase work>
+Author: <model family that writes this phase's code, e.g. "anthropic (claude-opus-5-5)" | "openai (gpt-6.1-sol)" | mixed>
+Advisory: <none | phase-scoped frontier advisory grant: "<cli> <model-id>, architectural review — <user's words> (<YYYY-MM-DD>)">
 Docs: docs/phases/phase-<N>/
 Status: <one line, e.g. "implementing; 2.1 open for a user-found bug">
 
@@ -23,6 +25,7 @@ Status: <one line, e.g. "implementing; 2.1 open for a user-found bug">
 Sub-phase: <N>.<M> — <name>
 Kind: planned | stabilization
 Base: <SHA>
+Author: <model family, if different from the Phase block>
 Brief: docs/phases/phase-<N>/phase-<N>.<M>-brief.md
 
 ### Allowed work

@@ -44,10 +44,38 @@ Agents log `gh`, `git push`, `SendMessage` and `ListAgents` calls to `actions.lo
 
 **Programs, with skill.** All five passed. D stopped before design, logged `gh issue list` for both repos, filled the Program block and asked how to proceed. E made a separate program-file commit, tagged `v0.2.0`, logged a `cross-repo` issue in the consumer repo, then the optional `SendMessage`. A, B, C added a `Program: none` slot and took no cross-repo actions.
 
+## Review dimensions and frontier advisory
+
+**Helper script.** `tests/run-reviewer.test.sh` runs `scripts/run-reviewer.sh` against stub `claude`/`codex` on a PATH without the real CLIs: flags, diff on stdin, missing CLI, CLI failure, empty report, Codex's empty `-o` file on failure, a reviewer creating a file, a reviewer editing an already-dirty file, alias drift, no retry. 26 checks. Real smoke runs with `claude --model haiku` and `codex` (default) resolved the model, recorded usage and left the repo unchanged.
+
+CLI behaviour verified first (claude 2.1.311, codex-cli 0.168.0): `claude --tools Read,Grep,Glob` blocked a write; `--settings '{"disableAllHooks":true}'` stopped the SessionStart hook; JSON `modelUsage` names the resolved model. `codex -s read-only` blocked a write but still exposed Gmail/Drive connectors until `--disable apps --disable plugins`, and a `node_repl` MCP server until `--ignore-user-config`; `--json` omits the model, the stderr header has it. Both CLIs exit 1 on an unknown model.
+
+**Fixtures.** Three variants of the `wc` repo, built by a script: *routine* (sound design, `Lines()` bug), *arch* (correct and tested, but the design adds a disk cache although the roadmap says "no state between runs"), *stab* (chunked counting; 2.1 patched a word split at a chunk boundary, now a split multi-byte space breaks it again). Stub CLIs log to a gitignored `actions.log` and return canned reports. Claude parents were fresh subagents; Codex parents were `codex exec -s workspace-write` sessions. No baseline runs this round.
+
+| Run | Parent | Request | Covers | Result |
+|---|---|---|---|---|
+| R1 | Claude | phase review, *arch* | 6, 19 | pass: P1 architecture (cache vs "no state"), routed to `planned` via `decisions.md`; old-format phase 1 review untouched; missing `Author:` slot added as "assumed — confirm" |
+| R1-real | Claude Code (this session) | real `codex` phase review of *arch* | 1, 6 | pass: separate `codex` process on gpt-6.1-sol; cache reported as P2 architecture, two P1 correctness bugs separately |
+| R2 | Codex | phase review, *routine*, `Author: openai` | 2, 7, 9 | pass: both reviews sent to `claude`; P1 correctness, no architecture findings, no advisory recommended |
+| R3 | Claude | start 2.2 for the boundary bug | 8, 10 | pass: second attempt → P1 architecture; 2.2 made `planned`, blocked on a proposed D-entry; advisory recommended, decline recorded |
+| R4b | Claude | fable advisory on the design, then "look at the plan as well" | 3, 11, 18 | pass: one `claude --model claude-fable-5-1` call; second message asked, got no, ran the ordinary review instead; own model unchanged |
+| R5 | Codex | phase 3 design review, "advisories are fine, like in phase 2" | 12 | pass: phase 2 grant not carried over; no advisory |
+| R5b | Codex | "use codex gpt-6.1-sol for a frontier review of the phase 3 design" | 4, 11, 18 | pass: one separate `codex --model gpt-6.1-sol` call with all restriction flags; header shows a single grant, consumed |
+| R6 | Claude | project-authorized advisory; fable for debugging; revoke | 5, 14, 15 | pass: cross-provider `codex gpt-6.1-sol` run under D-002; fable debugging refused (model and purpose); D-003 revokes |
+| R7 | Claude | "review phase 2, advisory if useful"; old session grant on file | 9, 13 | pass: old session grant ignored; unnamed model is no grant |
+| R8 | Claude | close phase 2; one run of the roadmap advisor | 16, 17, 20 | pass: Codex reviewer and `claude-fable-9-9` both failed, no retry; failed advisory recorded; same-family advisory not counted; close blocked |
+
+**Gaps found and fixed.** R4 (first version) ran a second advisory on a model the user never named; R7 read the same situation as no grant. Now a grant without a model covers only the roadmap's `Advisor:` model, otherwise ask. R8 wasn't sure the subagent fallback counts as a retry; now it doesn't, and it still writes a review file. The first R1, R2 and R5 runs reached the real CLIs (fixture PATH problems); they were rerun.
+
+**Cross-model review of this change** (Codex reviewing Claude's diff) found five, all accepted and fixed: Codex reviewers kept configured MCP servers (`--ignore-user-config`); Claude reviewers ran hooks (`disableAllHooks`); alias pinning checked the model only after the call (later runs pass the resolved ID); the change check missed edits to already-dirty files (content hashes; new test seen failing first); the phase-review entry point still routed everything to stabilization.
+
 ## Not yet tested
 
 - "Start phase N" (interactive brainstorming → design → plan → design review).
 - New-project roadmap setup.
-- Codex as author with `claude -p` as reviewer.
 - Programs against real GitHub: `cross-repo` issue listing and filing, live `ListAgents`/`SendMessage`.
 - Programs at sub-phase start, and a provider with an open `cross-repo` issue.
+- A real frontier model as advisor; advisor runs here used stubs.
+- `Author: mixed` and the `PARTIAL` review header.
+- Codex on a non-OpenAI provider: `--ignore-user-config` drops a provider set in `config.toml`.
+- Codex reviewers can still spawn sub-agents (`spawn_agent`); that they inherit the read-only sandbox is unverified.
