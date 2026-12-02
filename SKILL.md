@@ -1,6 +1,6 @@
 ---
 name: agentic-engineering-sdlc
-description: Use when a software project is built with AI agents across many sessions and follows a roadmap of phases — creating the roadmap, starting a phase, writing a phase design or implementation plan, reviewing a phase, starting or continuing a sub-phase (fix round, patch cycle, stabilization), or closing a phase. Also when a repo has docs/phase-status.md or docs/roadmap.md.
+description: Use when a software project is built with AI agents across many sessions and follows a roadmap of phases — creating the roadmap, starting a phase, writing a phase design or implementation plan, reviewing a phase, starting or continuing a sub-phase (fix round, patch cycle, stabilization), closing a phase, or tagging a release (patch and UI rounds too). Also when a repo has docs/phase-status.md or docs/roadmap.md.
 ---
 
 # Agentic Engineering SDLC
@@ -43,11 +43,12 @@ Never mirror project state into agent memory files — memory goes stale; `phase
 | User says | Do |
 |---|---|
 | "set up the roadmap" / new project | Brainstorm with the user → `roadmap.md`, `phase-status.md` (Phase 1, not started), `decisions.md`. |
-| "start phase N" | 1. Record `Base: <git rev-parse HEAD>` in `phase-status.md`. 2. Design (brainstorming) → `design.md`. 3. Plan (writing-plans) → `implementation-plan.md`. If the plan is too big for one reviewable change, split it into **planned** sub-phases N.1, N.2… in the plan. 4. **Cross-model review of design + plan** → triage → user approves before any code. |
+| "start phase N" | 1. Record `Base: <git rev-parse HEAD>` in `phase-status.md`. 2. Design (brainstorming) → `design.md`. 3. Plan (writing-plans) → `implementation-plan.md`. If the plan is too big for one reviewable change, split it into **planned** sub-phases N.1, N.2… in the plan. A plan may prepare a release early, but schedules public tags only after the phase review and its triage. 4. **Cross-model review of design + plan** → triage → user approves before any code. |
 | implement | superpowers execution skills; update the queue in `phase-status.md` as items finish. |
 | "review phase N" | Cross-model review of `git diff <base>..HEAD` against design + plan, both dimensions → `reviews/phase-<reviewer>.md` → triage. Accepted findings become tracked items (see Tracking) and are **proposed** as stabilization sub-phases, or as a `planned` sub-phase when an architecture finding needs a design change (see Review dimensions); starting one is its own entry point. Typo-level doc fixes: just do them. |
 | "start sub-phase N.M" | Fill the Sub-phase block of `phase-status.md` (the Phase block stays — the phase is still open); write `phase-<N>.<M>-brief.md` from the template; commit both. Works whether the work came from a review, user testing, or the plan. The brief may be executed by a separate session. |
 | "continue sub-phase" | Read `phase-status.md` + the brief; work the queue in order, marking `← CURRENT`. |
+| "release vX" / "tag" / any tag, patch or UI round included | The release gate (see Releases below). Never tag outside it. |
 | "close sub-phase" / "close phase" | Run the exit gates below. If any fails, append a dated `Close blocked: <failing gates>` line to Notes in `phase-status.md` and give the user options. Otherwise write the `-complete.md` record (sub-phase: from status; phase: summary table of all sub-phases + deferred items), update `roadmap.md`, clear the Sub-phase block (sub-phase) or reset `phase-status.md` to the next phase (phase). Ask before starting the next phase. |
 
 ## Tracking
@@ -89,7 +90,7 @@ A program file lives in a coordination repo shared by several repos. It holds ex
 |---|---|
 | Phase start, sub-phase start | Before design or the brief: read the program file. List open `cross-repo` issues here and in every provider you wait on (`gh issue list -R <repo> --label cross-repo`). Fill the Program block of `phase-status.md`. If an edge this work needs is not delivered, tell the user and ask how to proceed before any design. |
 | You need something from another repo | A `cross-repo` issue in the provider repo, title `[from <repo>] …`, naming the edge ID. |
-| Phase close, after the gates | 1. Update the edge status and contract table in the program file: its own commit in the coordination repo, approved like any commit. 2. Exported contract changed → propose a release tag. 3. Notify each consumer with a `cross-repo` issue in its repo naming the edge and version. |
+| Phase close, after the gates | 1. Update the edge status and contract table in the program file: its own commit in the coordination repo, approved like any commit. 2. Exported contract changed → a release through the release gate. 3. Once the tag is out and its checks passed, notify each consumer with a `cross-repo` issue in its repo naming the edge and version. |
 
 A `SendMessage` ping to a live session (find it with `ListAgents`) is optional, after the issue exists. It is never the only notice: sessions end and messages are lost.
 
@@ -142,6 +143,7 @@ Do not edit files.
 | design + plan | before implementation | yes |
 | phase diff | before closing the phase | yes |
 | sub-phase diff | before closing a sub-phase | yes for stabilization; planned: at the phase review |
+| release diff (previous tag..candidate) | before tagging | yes, unless existing reviews already cover that whole range |
 
 **Triage** (author, using superpowers:receiving-code-review): leave the reviewer's text verbatim; add only the header lines from `templates/review.md` at the top and a `## Triage` table at the bottom. Every finding gets a dimension and `accept` / `reject: <reason>` / `defer: <item>`; findings the author spotted go in the same table marked `author`. Disagreements go to the user. Review files without a Dimension column predate it; leave them as they are. **Fallback:** if the other CLI is unavailable or the script fails, review in a fresh subagent and write `Cross-model: NO — <reason>` at the top of the review file. The fallback is not a retry: run it without asking, and still write its review file.
 
@@ -166,6 +168,24 @@ A required step skipped earlier (e.g. no design review) stays an open gate of th
 
 Only the user can waive a gate, explicitly. Record it in the `-complete.md` under Waivers with the user's words. Never mark complete to unblock a deadline.
 
+## Releases
+
+Every tag goes through this gate: a phase-close release, a patch, a UI round. The owner approves each tag.
+
+1. **Name the release.** Tag, candidate SHA, and the previous tag of that release stream (for a first release, the phase `Base:`).
+2. **Review the whole release diff** (previous tag..candidate) cross-model. Reuse reviews that already cover the whole range on these commits; review any part they miss. Triage; fix release blockers.
+3. **Pre-release check on the candidate.** Ask what would make us release again within a day, then:
+   - run one consumer path from the published docs (install, `go get`, the README example);
+   - check changed API and schema names, defaults and settings against the docs and the consumers' plans;
+   - UI changes: walk the changed flows at the widths that matter;
+   - settle every open owner question about the shipped behaviour;
+   - batch small non-urgent fixes (UI polish) into one release instead of one tag each.
+4. **Freeze.** Any change to the candidate reopens steps 2–3 for that change. A commit that only adds the release record (changelog date, version line) may reuse them after you check its diff.
+5. **Ask for approval** with the reviewed SHA, the pre-release result, and every CI workflow passed on the exact SHA to tag. Compare against the repo's list of workflows, so a missing run blocks too.
+6. **After tagging**, wait for tag-triggered checks before announcing the release or notifying consumers.
+
+Record the release in `phase-status.md` Notes: tag, SHA, review file, approval.
+
 ## Common mistakes
 
 | Mistake | Fix |
@@ -181,3 +201,6 @@ Only the user can waive a gate, explicitly. Record it in the `-complete.md` unde
 | Architecture change slipped into a stabilization sub-phase | `decisions.md` + approval → `planned` sub-phase |
 | Advisory counted as the required review | Required review runs separately, always |
 | Parent switches its own model to review | Separate process via `run-reviewer.sh` |
+| Tag scheduled before the phase review, or a patch tagged on an unreviewed commit | Release gate: review previous tag..candidate first |
+| Fix lands after the review, tag goes on the new commit | Freeze: the change reopens review and pre-release check |
+| One patch release per small UI fix | Batch them into one release |

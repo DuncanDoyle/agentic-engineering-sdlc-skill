@@ -40,7 +40,7 @@ Brief: docs/phases/phase-<N>/phase-<N>.<M>-brief.md
 ## Program
 <"none" when roadmap.md has no program. Edge IDs come from the program file.>
 Waiting on: <edge ID, status, provider version — e.g. "E1 open — provider v0.2.0 not tagged">
-Consumers: <edge IDs this phase delivers; at close: program file updated, tag, cross-repo issue per consumer>
+Consumers: <edge IDs this phase delivers; at close: program file updated, tag through the release gate, cross-repo issue per consumer after the tag's checks pass>
 
 ## Carry-over (deferred to later phases)
 - <item> — <reason>
