@@ -11,6 +11,8 @@ A controlled lifecycle for delivering software with agents: roadmap â†’ phases â
 
 The agent running this skill is the **parent**, whether it runs in Claude Code or Codex. It owns lifecycle state, triage, user approvals and gates. Reviewers and advisors are separate read-only processes that return a report and nothing else. Never switch the parent's own model to get a review.
 
+**IDs carry a gloss when the user reads them.** In approval requests, gate reports, triage summaries and status updates, follow every decision, finding, queue item, edge or issue ID with a few words in brackets: "D-12 (cache keys by path)", "Q3 (trailing line not counted)". Every time, not only the first. The user does not keep the numbers in their head.
+
 This skill owns *structure and gates*. Per-step technique comes from superpowers (brainstorming, writing-plans, subagent-driven-development / executing-plans, test-driven-development, receiving-code-review, finishing-a-development-branch). Where those skills name a save path, use the path below instead.
 
 ## Layout
